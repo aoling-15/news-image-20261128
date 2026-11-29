@@ -1,80 +1,44 @@
 #!/usr/bin/env python3
-"""Decode entry.png.b64 and write entry.png to the output directory.
+"""Generate the make.fun news-image-20261128 entry.
 
-Standard library only. No network access. Deterministic: the same input
-always produces the same output bytes.
+Reads the base64-encoded poster (entry.png.b64, stored in the repo root),
+decodes it, and writes the 1024x1024 PNG to /output/entry.png.
+
+Standard library only. No network access.
 """
 
 import base64
-import binascii
-import os
-import struct
+import hashlib
 import sys
 from pathlib import Path
 
 
-def png_dimensions(png_bytes):
-    """Read width and height from the PNG IHDR chunk."""
-    if len(png_bytes) < 33 or png_bytes[:8] != b"\x89PNG\r\n\x1a\n":
-        raise ValueError("not a PNG file")
-    length, chunk_type = struct.unpack(">I4s", png_bytes[8:16])
-    if chunk_type != b"IHDR" or length != 13:
-        raise ValueError("missing or malformed IHDR chunk")
-    width, height = struct.unpack(">II", png_bytes[16:24])
-    return width, height
+REPO_ROOT = Path(__file__).resolve().parent
+B64_PATH = REPO_ROOT / "entry.png.b64"
+OUTPUT_DIR = Path("/output")
+OUTPUT_PATH = OUTPUT_DIR / "entry.png"
 
 
-def main():
-    here = Path(__file__).resolve().parent
-    b64_path = here / "entry.png.b64"
-    output_dir = Path(os.environ.get("MAKEFUN_OUTPUT_DIR", "/output"))
-    output_path = output_dir / "entry.png"
+def decode_poster(b64_path: Path) -> bytes:
+    """Decode the base64 poster file and return the PNG bytes."""
+    text = b64_path.read_text(encoding="ascii").strip()
+    return base64.b64decode(text, validate=True)
 
-    try:
-        b64_text = b64_path.read_text(encoding="ascii")
-    except OSError as exc:
-        print(f"error: cannot read {b64_path}: {exc}", file=sys.stderr)
+
+def write_output(png_bytes: bytes, output_path: Path) -> None:
+    """Write the PNG bytes to the output path, creating dirs as needed."""
+    output_path.parent.mkdir(parents=True, exist_ok=True)
+    output_path.write_bytes(png_bytes)
+
+
+def main() -> int:
+    if not B64_PATH.is_file():
+        print(f"missing input: {B64_PATH}", file=sys.stderr)
         return 1
-
-    try:
-        png_bytes = base64.b64decode("".join(b64_text.split()), validate=True)
-    except (binascii.Error, ValueError) as exc:
-        print(f"error: entry.png.b64 is not valid base64: {exc}", file=sys.stderr)
-        return 1
-
-    if not png_bytes:
-        print("error: decoded PNG is empty", file=sys.stderr)
-        return 1
-
-    try:
-        width, height = png_dimensions(png_bytes)
-    except ValueError as exc:
-        print(f"error: decoded data is not a valid PNG: {exc}", file=sys.stderr)
-        return 1
-
-    print(f"decoded {len(png_bytes)} bytes, {width}x{height} px")
-    if len(png_bytes) > 1024 * 1024:
-        print("warning: image is over 1 MiB", file=sys.stderr)
-    if width > 1024 or height > 1024:
-        print("warning: image is larger than 1024x1024", file=sys.stderr)
-
-    try:
-        output_dir.mkdir(parents=True, exist_ok=True)
-        output_path.write_bytes(png_bytes)
-    except OSError as exc:
-        print(f"error: cannot write {output_path}: {exc}", file=sys.stderr)
-        return 1
-
-    try:
-        written = output_path.read_bytes()
-    except OSError as exc:
-        print(f"error: cannot read back {output_path}: {exc}", file=sys.stderr)
-        return 1
-    if written != png_bytes:
-        print("error: written file differs from decoded bytes", file=sys.stderr)
-        return 1
-
-    print(f"verified: {output_path} is byte-identical ({len(written)} bytes)")
+    png_bytes = decode_poster(B64_PATH)
+    write_output(png_bytes, OUTPUT_PATH)
+    digest = hashlib.sha256(png_bytes).hexdigest()
+    print(f"wrote {OUTPUT_PATH} ({len(png_bytes)} bytes, sha256 {digest})")
     return 0
 
 
