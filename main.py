@@ -6,7 +6,9 @@ the 1024x1024 PNG to /output/entry.png.
 
 Dense edition: 40 stories from 28 November 2026, one headline plus
 39 more, drawn as a newspaper front page ("THE WORLD IN ONE DAY").
-The poster is deterministic: the same input always produces the same PNG.
+Illustrated edition: 13 drawn scenes, a UTC timeline, a numbered
+world map and a day-in-numbers bar. The poster is deterministic:
+the same input always produces the same PNG.
 
 Standard library only. No network access.
 """
@@ -22,6 +24,7 @@ OUTPUT_PATH = Path("/output/entry.png")
 
 
 def main() -> int:
+    # The base64 payload is the whole poster; decoding it is the only step.
     if not B64_PATH.is_file():
         print(f"missing input: {B64_PATH}", file=sys.stderr)
         return 1
