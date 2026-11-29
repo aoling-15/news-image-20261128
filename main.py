@@ -4,6 +4,9 @@
 Reads the base64-encoded poster (entry.png.b64, stored in the repo root),
 decodes it, and writes the 1024x1024 PNG to /output/entry.png.
 
+Dense edition: the poster carries 40 stories from 28 November 2026 —
+one headline story plus 39 more in a two-column grid.
+
 Standard library only. No network access.
 """
 
